@@ -182,3 +182,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
 .safety p{font-size:14px}
 @media (max-width:860px){.modes{grid-template-columns:1fr}.safety{grid-template-columns:1fr 1fr}.safety div:nth-child(2){border-right:0}.safety div:nth-child(3){padding-left:0}.safety div:nth-child(-n+2){border-bottom:1px solid var(--rule);padding-bottom:18px}}
 @media (max-width:480px){.status{display:none}.safety{grid-template-columns:1fr}.safety div{border-right:0!important;padding-left:0!important;border-bottom:1px solid var(--rule);padding-bottom:16px}}
+
+/* Talaria Jet page */
+html{scroll-behavior:smooth}
+#plan{scroll-margin-top:24px}
+.caps small.pre{margin-left:0;margin-right:8px}
+.src{font-size:10px}
+.src a{color:var(--text)}
+.law p{max-width:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
