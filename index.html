@@ -16,7 +16,7 @@
 <header>
   <div class="wrap">
     <a class="brand" href="index.html" aria-label="Talaria Dynamics"><svg class="logo" viewBox="0 0 914 321" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M460 314L461 312L470 287L479 261L483 250L487 238L510 214L532 189L538 183L544 177L551 177L557 177L599 174L641 171L670 155L698 139L719 127L739 116L779 94L818 73L850 56L881 39L895 32L910 24L910 24L910 23L895 21L880 18L832 12L784 5L783 5L783 5L803 10L823 16L848 22L873 29L873 29L873 29L828 47L783 64L750 77L717 90L710 93L702 95L660 112L618 129L581 128L544 128L519 154L494 180L459 180L424 180L398 154L372 128L335 128L297 129L273 119L248 109L209 94L169 79L134 65L99 52L71 41L43 30L42 30L40 29L44 28L47 27L84 17L121 8L127 6L132 5L130 5L129 5L81 11L33 18L18 21L4 23L4 24L4 24L13 29L22 34L50 49L78 64L126 91L174 117L218 141L261 165L267 168L273 171L318 174L362 177L367 177L372 177L398 204L424 232L427 235L430 239L444 276L457 313L458 315L459 317L460 314ZM460 223L459 225L454 207L450 188L458 188L466 187L467 188L468 188L464 205L460 221L460 223Z"/></svg><span class="mark">TALARIA DYNAMICS</span></a>
-    <div class="top-r"><span class="status mono"><i class="lamp" aria-hidden="true"></i>Stage 1 of 6 · Afterburner</span><nav class="nav mono" aria-label="Site"><a href="#plan">The plan</a></nav></div>
+    <div class="top-r"><span class="status mono"><i class="lamp" aria-hidden="true"></i>Stage 1 of 6 · Bench testing</span><nav class="nav mono" aria-label="Site"><a href="#plan">The plan</a></nav></div>
   </div>
 </header>
 
@@ -24,12 +24,6 @@
   <div class="grid"></div>
   <canvas id="gl"></canvas>
   <div class="loading mono" id="loading">Loading airframe</div>
-  <div class="hud mono" aria-hidden="true">
-    <div>Target <b>Mach 1.02</b></div>
-    <div>Length <b>1.97 m</b></div>
-    <div>Span <b>0.83 m</b></div>
-    <div>Takeoff <b>under 55 lb</b></div>
-  </div>
   <div class="hero-copy">
     <div class="wrap">
       <div style="display:grid;gap:18px">
@@ -47,30 +41,18 @@
 </div>
 
 <main>
-<section class="caps-sec">
-  <div class="wrap">
-    <div class="caps" role="list">
-      <div role="listitem"><b><small class="pre">Mach</small>1.02</b><span class="mono">Target speed, held for 5 seconds in level flight</span></div>
-      <div role="listitem"><b>~775<small>mph</small></b><span class="mono">What Mach 1.02 means at sea level</span></div>
-      <div role="listitem"><b>~710<small>N</small></b><span class="mono">Predicted thrust with afterburner, about 160 lbf</span></div>
-      <div role="listitem"><b>48.6<small>lb</small></b><span class="mono">Predicted takeoff weight, limit is 55</span></div>
-    </div>
-    <p class="mono caps-note">Predicted by simulation, December 2026 · nothing here is flight-tested yet</p>
-  </div>
-</section>
-
-<section id="done">
+<section id="done" class="first">
   <div class="wrap row">
     <div class="idx"><span class="n ok" aria-hidden="true">&#10003;</span><span class="mono">Done so far</span></div>
     <div class="body">
       <h2>Designed and simulated. Hardware testing is next.</h2>
       <div class="missions done" role="list">
         <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Airframe designed</h3><p>The full aircraft is modelled in CAD, inside and out.</p></div>
-        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Aerodynamics simulated</h3><p>CFD run from below to above the speed of sound to predict drag.</p></div>
-        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Balance and stability checked</h3><p>Centre of gravity worked out with full tanks, empty tanks and at landing.</p></div>
-        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Fuel sized for the full flight</h3><p>Takeoff, climb, the supersonic run and the return, plus a landing reserve.</p></div>
-        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Engine and afterburner modelled</h3><p>Thrust predicted across speed, altitude and air temperature.</p></div>
-        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>First afterburner designed</h3><p>The test afterburner for the small engine is drawn and ready to prototype.</p></div>
+        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Aerodynamics simulated</h3><p>Airflow simulated from below to above the speed of sound.</p></div>
+        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Balance and stability checked</h3><p>Worked out with full tanks, empty tanks and at landing.</p></div>
+        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Fuel planned for the full flight</h3><p>Takeoff, climb, the supersonic run and the return, plus a landing reserve.</p></div>
+        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>Propulsion modelled</h3><p>Engine performance predicted across the whole flight.</p></div>
+        <div role="listitem"><i class="ck" aria-hidden="true">&#10003;</i><h3>First test hardware designed</h3><p>The first bench-test parts are drawn and ready to prototype.</p></div>
       </div>
       <p class="mono src">All of this is design and simulation. Nothing has been bench-tested or flown yet.</p>
     </div>
@@ -94,52 +76,18 @@
   </div>
 </section>
 
-<section>
-  <div class="wrap row">
-    <div class="idx"><span class="n">02</span><span class="mono">The aircraft</span></div>
-    <div class="body">
-      <h2>One turbine, one afterburner, one small delta wing.</h2>
-      <p>Talaria Jet is a two-metre delta-wing aircraft built around a single model-aircraft turbine and a custom afterburner. The model above is its outer skin, at true proportions.</p>
-      <div class="law">
-        <div><span>Length</span><p>1.97 m (6.45 ft)</p></div>
-        <div><span>Wingspan</span><p>0.83 m (2.7 ft)</p></div>
-        <div><span>Engine</span><p>One JetCat P400-PRO turbine with a custom afterburner</p></div>
-        <div><span>Thrust</span><p>590 to 710 N (132 to 160 lbf) predicted with afterburner at Mach 1.02 at sea level, hot day to standard day</p></div>
-        <div><span>Takeoff weight</span><p>About 22 kg (48.6 lb) predicted, against the 25 kg (55 lb) limit</p></div>
-        <div><span>Target speed</span><p>Mach 1.02 indicated, held for 5 seconds, a small margin over the Mach 1.0 the prize requires</p></div>
-        <div><span>Control</span><p>Radio control by a pilot on the ground, with a flight controller for stability</p></div>
-      </div>
-      <p class="mono src">All figures are predictions from simulation and analysis. No bench or flight data yet.</p>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap row">
-    <div class="idx"><span class="n">03</span><span class="mono">The hard parts</span></div>
-    <div class="body">
-      <h2>Three problems decide whether it works.</h2>
-      <div class="roles">
-        <div><h3>Drag</h3><p>Air resistance climbs steeply near Mach&nbsp;1. The shape has to get through it with thrust to spare.</p></div>
-        <div><h3>Heat</h3><p>The engine heats the airframe from the inside and fast air heats it from the outside.</p></div>
-        <div><h3>Afterburner</h3><p>The afterburner is custom. It is being designed and tested from scratch for this aircraft.</p></div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section id="plan">
   <div class="wrap row">
-    <div class="idx"><span class="n">04</span><span class="mono">The plan</span></div>
+    <div class="idx"><span class="n">02</span><span class="mono">The plan</span></div>
     <div class="body">
       <h2>Six stages, hardest unknown first.</h2>
-      <p>Each stage answers one question before money and risk go into the next. The plan runs 18 months, from December 2026 to June 2028.</p>
+      <p>Each stage answers one question before money and risk go into the next.</p>
       <div class="road">
-        <div class="on"><span class="p">01</span><span class="v">Afterburner on the small engine</span><span>Bench-test the afterburner design on a JetCat P160</span><span class="s">Active</span></div>
-        <div><span class="p">02</span><span class="v">Airframe</span><span>Fly a full-size test airframe on the P160, no afterburner, to prove takeoff, landing and the flight controller</span><span class="s">Next</span></div>
-        <div><span class="p">03</span><span class="v">Afterburner on the P400</span><span>Scale the afterburner up to the full-size engine and bench-test it for thrust</span><span class="s">Planned</span></div>
-        <div><span class="p">04</span><span class="v">P400 in the speed airframe</span><span>Fly the final airframe on the P400 without afterburner, working up in speed</span><span class="s">Planned</span></div>
-        <div><span class="p">05</span><span class="v">Everything together</span><span>Afterburner, P400 and airframe flown together up to just below Mach&nbsp;1</span><span class="s">Planned</span></div>
+        <div class="on"><span class="p">01</span><span class="v">Propulsion bench tests</span><span>Prove the propulsion design on the ground at small scale</span><span class="s">Active</span></div>
+        <div><span class="p">02</span><span class="v">Airframe flight tests</span><span>Fly a full-size test airframe to prove takeoff, landing and the flight controller</span><span class="s">Next</span></div>
+        <div><span class="p">03</span><span class="v">Full-scale propulsion tests</span><span>Bench-test the full-size propulsion system</span><span class="s">Planned</span></div>
+        <div><span class="p">04</span><span class="v">Speed airframe flight tests</span><span>Fly the final airframe and work up in speed</span><span class="s">Planned</span></div>
+        <div><span class="p">05</span><span class="v">Everything together</span><span>Fly the complete aircraft up to just below the speed of sound</span><span class="s">Planned</span></div>
         <div><span class="p">06</span><span class="v">Prize run</span><span>Two supersonic flights in one day, witnessed by Boom</span><span class="s">Planned</span></div>
       </div>
     </div>
@@ -148,10 +96,10 @@
 
 <section>
   <div class="wrap row">
-    <div class="idx"><span class="n">05</span><span class="mono">The builder</span></div>
+    <div class="idx"><span class="n">03</span><span class="mono">The builder</span></div>
     <div class="body">
       <h2>Ryan Register</h2>
-      <p>Ryan Register, founder of Talaria Dynamics, is designing and building Talaria Jet as an individual. The work is funded personally, within the prize&rsquo;s funding rules, and an experienced turbine pilot will fly the aircraft.</p>
+      <p>Ryan Register, founder of Talaria Dynamics, is designing and building Talaria Jet as an individual. The work is funded personally, within the prize&rsquo;s funding rules, and an experienced pilot will fly the aircraft.</p>
     </div>
   </div>
 </section>

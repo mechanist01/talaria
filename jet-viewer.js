@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Talaria Jet, outer skin only. Model axes: X aft (nose at -X), Y up, Z span, metres.
+// Talaria Jet, outer skin only. Model axes: X aft (nose at -X), Y up, Z span. Unit length.
 const canvas = document.getElementById('gl');
 const stage = canvas.parentElement;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,7 +57,7 @@ new GLTFLoader().load('talaria-jet.glb', (g) => {
   });
   let box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
-  root.scale.setScalar(1.4 / size.x);            // fit the 1.97 m airframe to the stage
+  root.scale.setScalar(1.4 / size.x);
   box = new THREE.Box3().setFromObject(root);
   root.position.sub(box.getCenter(new THREE.Vector3()));
   pivot.add(root);
