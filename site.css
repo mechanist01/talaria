@@ -191,3 +191,9 @@ html{scroll-behavior:smooth}
 .src a{color:var(--text)}
 .law p{max-width:none}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Done-so-far checklist */
+.idx .n.ok{color:var(--lamp)}
+.missions.done div{grid-template-columns:20px 1fr;column-gap:12px;align-items:start;align-content:start}
+.missions.done .ck{grid-row:1 / span 2;font-style:normal;font-size:14px;line-height:1.25;color:var(--lamp)}
+.missions.done h3,.missions.done p{grid-column:2}
