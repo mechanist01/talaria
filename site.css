@@ -115,7 +115,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
   .road div > :nth-child(3){grid-column:2}
   .road .s{grid-column:2;text-align:left}
   .figs{grid-template-columns:1fr 1fr}
-  .hud{top:64px}
   .law div{grid-template-columns:1fr;gap:4px}
 }
 
@@ -202,3 +201,5 @@ html{scroll-behavior:smooth}
 .hud .mach b{font-size:22px;font-weight:500;color:var(--bright);font-variant-numeric:tabular-nums;margin-left:6px;transition:color .3s}
 .hud.sonic .mach b,.hud.sonic #regime{color:var(--lamp)}
 .illus{font-size:9.5px;color:var(--dim)}
+.hud{right:auto;left:clamp(16px,4vw,40px);text-align:left;z-index:2}
+.hud .mach b{margin-left:8px}
