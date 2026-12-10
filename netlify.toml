@@ -3,6 +3,6 @@
 
 
 [[headers]]
-  for = "/talaria-jet.glb"
+  for = "/talaria-jet-profile.webp"
   [headers.values]
     Cache-Control = "public, max-age=86400"

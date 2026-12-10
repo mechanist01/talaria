@@ -20,22 +20,20 @@
   </div>
 </header>
 
-<div class="stage" aria-label="Interactive 3D model of the Talaria Jet outer skin">
+<div class="stage" role="img" aria-label="Side view of the Talaria Jet accelerating through Mach 1, with shock waves forming at the nose, wing, fin and tail">
   <div class="grid"></div>
-  <canvas id="gl"></canvas>
-  <div class="loading mono" id="loading">Loading airframe</div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="hud mono" aria-hidden="true">
+    <div class="mach">Mach <b id="mach">0.70</b></div>
+    <div id="regime">Subsonic</div>
+  </div>
   <div class="hero-copy">
     <div class="wrap">
       <div style="display:grid;gap:18px">
         <h1>TALARIA<br>JET</h1>
         <p class="tag">A 55-pound radio-controlled jet built to break the sound barrier.</p>
       </div>
-      <div class="controls" role="group" aria-label="Model view">
-        <button type="button" id="b-spin" aria-pressed="true">Rotate</button>
-        <button type="button" id="b-top" aria-pressed="false">Top</button>
-        <button type="button" id="b-side" aria-pressed="false">Side</button>
-        <button type="button" id="b-front" aria-pressed="false">Front</button>
-      </div>
+      <span class="mono illus">Illustration, not simulation data</span>
     </div>
   </div>
 </div>
@@ -112,12 +110,6 @@
   </div>
 </footer>
 
-<script type="importmap">
-{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-}}
-</script>
-<script type="module" src="jet-viewer.js"></script>
+<script src="mach.js" defer></script>
 </body>
 </html>
