@@ -88,6 +88,20 @@
     jet.h = jet.w * (img.naturalHeight / img.naturalWidth || 0.211);
     jet.x = wide ? W * 0.5 - jet.w * 0.44 : (W - jet.w) / 2;
     jet.y = (wide ? H * 0.36 : H * 0.40) - jet.h * 0.6;
+    placeHud(wide);
+  }
+
+  // Readout sits over the animation, under the nose at the lower left of the jet.
+  function placeHud(wide) {
+    if (!hud) return;
+    var top = jet.y + jet.h + (wide ? 22 : 16);
+    var h1 = stage.querySelector('h1');
+    if (h1) {
+      var limit = h1.getBoundingClientRect().top - stage.getBoundingClientRect().top - hud.offsetHeight - 14;
+      if (top > limit) top = limit;
+    }
+    hud.style.left = Math.round(jet.x) + 'px';
+    hud.style.top = Math.round(top) + 'px';
   }
 
   function smooth(a, b, x) { var t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
