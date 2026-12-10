@@ -84,9 +84,9 @@
     W = stage.clientWidth; H = stage.clientHeight;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     var wide = W > 900;
-    jet.w = wide ? Math.min(W * 0.62, 980) : W * 0.9;
+    jet.w = wide ? Math.min(W * 0.62, 980) : W * 0.70;   // narrow screens: leave room for the flame
     jet.h = jet.w * (img.naturalHeight / img.naturalWidth || 0.211);
-    jet.x = wide ? W * 0.5 - jet.w * 0.44 : (W - jet.w) / 2;
+    jet.x = wide ? W * 0.5 - jet.w * 0.44 : W * 0.045;
     jet.y = (wide ? H * 0.36 : H * 0.40) - jet.h * 0.6;
     placeHud(wide);
   }
