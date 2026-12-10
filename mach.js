@@ -1,5 +1,5 @@
-// Hero animation: the Talaria Jet in side view, accelerating through Mach 1.
-// Illustrative only. Shock positions are placed on the visible leading edges, not taken from simulation.
+// Hero animation: the Talaria Jet in side view, pushing through Mach 1.
+// Illustrative only. Cloud and wave positions sit on the visible leading edges, not on simulation output.
 (function () {
   var canvas = document.getElementById('gl');
   if (!canvas) return;
@@ -8,30 +8,50 @@
   var machEl = document.getElementById('mach');
   var regimeEl = document.getElementById('regime');
   var hud = machEl ? machEl.closest('.hud') : null;
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;   // still plays, without the shake
 
   var img = new Image();
-  img.src = 'talaria-jet-profile.webp';
 
-  // Features in image coordinates (u along the length from the probe tip, v from fin top to belly).
-  // dir: 1 = wave runs downward, -1 = upward. on = Mach number where the wave starts to show.
-  var WAVES = [
-    { u: 0.070, v: 0.780, dir: -1, on: 0.96, len: 1.00, bow: true },
-    { u: 0.070, v: 0.780, dir: 1, on: 0.96, len: 0.80, bow: true },
-    { u: 0.425, v: 0.800, dir: 1, on: 0.86, len: 0.55 },
-    { u: 0.330, v: 0.640, dir: -1, on: 0.90, len: 0.50 },
-    { u: 0.640, v: 0.580, dir: -1, on: 0.88, len: 0.45 },
-    { u: 0.800, v: 0.300, dir: -1, on: 0.84, len: 0.34 },
-    { u: 0.995, v: 0.600, dir: -1, on: 0.93, len: 0.70 },
-    { u: 0.995, v: 0.980, dir: 1, on: 0.93, len: 0.60 }
+  // Image coordinates: u along the length from the probe tip, v from fin top to belly.
+  var AXIS_V = 0.78;       // nose-tip height; the airflow splits here
+  var BODY_TOP_V = 0.575;  // top of the fuselage; the thin fin above it does not push the air aside
+  var BODY_MID_V = 0.79;
+
+  // Where vapour builds. The first is the big one, just ahead of the wing.
+  // len and rad are in jet lengths; on = Mach number where it starts to show.
+  var CLOUDS = [
+    { u: 0.385, len: 0.210, rad: 0.185, on: 0.900, rate: 1.00 },
+    { u: 0.215, len: 0.085, rad: 0.075, on: 0.935, rate: 0.30 },
+    { u: 0.740, len: 0.100, rad: 0.100, on: 0.950, rate: 0.35 }
   ];
-  var AXIS_V = 0.78;      // height of the nose tip: streamlines split here
-  var BODY_TOP_V = 0.575; // top of the fuselage; the fin above it is thin, so air passes beside it
+  // Thin shock lines that stay once the vapour has blown off. dir: 1 down, -1 up.
+  var WAVES = [
+    { u: 0.070, v: 0.780, dir: -1, on: 0.985, len: 1.00 },
+    { u: 0.070, v: 0.780, dir: 1, on: 0.985, len: 0.80 },
+    { u: 0.425, v: 0.800, dir: 1, on: 0.960, len: 0.55 },
+    { u: 0.400, v: 0.600, dir: -1, on: 0.960, len: 0.60 },
+    { u: 0.800, v: 0.300, dir: -1, on: 0.970, len: 0.34 },
+    { u: 0.995, v: 0.600, dir: -1, on: 0.985, len: 0.70 },
+    { u: 0.995, v: 0.980, dir: 1, on: 0.985, len: 0.60 }
+  ];
 
   var W = 0, H = 0, dpr = 1;
   var jet = { x: 0, y: 0, w: 0, h: 0 };
-  var topH = [], botH = [], NS = 160;   // body half-heights above and below the axis, per column
-  var ready = false;
+  var topH = [], botH = [], NS = 160;
+  var puff = null;          // soft white sprite
+  var parts = [];           // vapour particles, positions in jet lengths relative to the image box
+  var MAXP = 700;
+
+  function makePuff() {
+    puff = document.createElement('canvas');
+    puff.width = puff.height = 96;
+    var x = puff.getContext('2d');
+    var g = x.createRadialGradient(48, 48, 0, 48, 48, 48);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(240,244,250,0.55)');
+    g.addColorStop(1, 'rgba(230,236,245,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 96, 96);
+  }
 
   function measure() {
     // Read the silhouette from the image so the airflow bends around the real outline.
@@ -51,7 +71,6 @@
       topH[i] = Math.max(0, axis - t) / 64;
       botH[i] = Math.max(0, b + 1 - axis) / 64;
     }
-    // soften so the lines curve instead of kinking
     for (var p = 0; p < 3; p++) { topH = blur(topH); botH = blur(botH); }
   }
   function blur(a) {
@@ -69,87 +88,132 @@
     jet.h = jet.w * (img.naturalHeight / img.naturalWidth || 0.211);
     jet.x = wide ? W * 0.5 - jet.w * 0.44 : (W - jet.w) / 2;
     jet.y = (wide ? H * 0.36 : H * 0.40) - jet.h * 0.6;
-    if (reduce && ready) draw(1.02, 0, 1);
   }
 
   function smooth(a, b, x) { var t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
-  // Mach number over one loop of the animation.
-  var LOOP = 15;
+  // One loop: Mach 0.85 up to 1.00, through it to 1.02, hold, reset.
+  var LOOP = 15, T_SONIC = 8.5, T_TOP = 11;
   function machAt(t) {
-    if (t < 9) return 0.70 + 0.30 * (t / 9);            // steady climb to Mach 1
-    if (t < 11) return 1.00 + 0.02 * smooth(9, 11, t);  // through it
-    return 1.02;                                         // hold
+    if (t < T_SONIC) return 0.85 + 0.15 * (t / T_SONIC);
+    if (t < T_TOP) return 1.00 + 0.02 * smooth(T_SONIC, T_TOP, t);
+    return 1.02;
   }
 
   function half(arr, u) {
     if (u <= 0) return 0;
-    if (u >= 1) return arr[NS - 1] * Math.exp(-(u - 1) / 0.10);   // wake closes gradually behind the tail
+    if (u >= 1) return arr[NS - 1] * Math.exp(-(u - 1) / 0.10);
     var f = u * (NS - 1), i = Math.floor(f), k = f - i;
     return arr[i] * (1 - k) + (arr[i + 1] || 0) * k;
   }
 
-  function drawFlow(M, time, fade) {
+  // ---- airflow -------------------------------------------------------------
+  function drawFlow(M, time, fade, buffet) {
     var axisY = jet.y + AXIS_V * jet.h;
-    var n = W > 900 ? 22 : 16;
+    var n = W > 900 ? 24 : 16;
     var span = Math.min(H * 0.46, jet.w * 0.34);
-    var speed = 190 + 260 * (M - 0.7) / 0.32;
-    // Ahead of the nose the air "feels" the jet less and less as it nears Mach 1.
-    var lead = 0.16 * (1 - smooth(0.85, 1.0, M)) + 0.015;
+    var speed = 240 + 420 * (M - 0.85) / 0.17;
+    var lead = 0.16 * (1 - smooth(0.88, 1.0, M)) + 0.015;   // near Mach 1 the air gets no warning
+    var flut = (1.2 + 5.5 * buffet) * (jet.w / 900);          // wind flutter, strongest at the barrier
     ctx.lineWidth = 1;
     for (var s = 0; s < n; s++) {
       var side = s % 2 ? 1 : -1;
       var rank = Math.floor(s / 2) + 0.5;
       var d0 = rank / (n / 2) * span;
       var arr = side < 0 ? topH : botH;
+      var near = 1 - rank / (n / 2);
       ctx.beginPath();
-      for (var px = -20; px <= W + 20; px += 8) {
+      for (var px = -20; px <= W + 20; px += 7) {
         var u = (px - jet.x) / jet.w;
         var hh = Math.max(half(arr, u), half(arr, u + lead) * 0.85) * jet.h;
         var d = d0 + hh * Math.exp(-d0 / (jet.h * 1.5));
-        var y = axisY + side * d;
+        // flutter grows along the body and trails off into the wake
+        var along = smooth(-0.05, 0.5, u);
+        var wob = Math.sin(px * 0.045 - time * 9 + s * 1.9) * 0.6 + Math.sin(px * 0.021 + time * 5.3 + s * 0.7) * 0.4;
+        var y = axisY + side * d + wob * flut * along * (0.4 + 0.6 * near);
         if (px === -20) ctx.moveTo(px, y); else ctx.lineTo(px, y);
       }
-      var near = 1 - rank / (n / 2);
-      ctx.strokeStyle = 'rgba(200,208,220,' + (0.07 + 0.17 * near) * fade + ')';
-      ctx.setLineDash([26 + 30 * near, 34 + 40 * (1 - near)]);
+      ctx.strokeStyle = 'rgba(200,208,220,' + (0.07 + 0.19 * near) * fade + ')';
+      ctx.setLineDash([26 + 30 * near, 30 + 36 * (1 - near)]);
       ctx.lineDashOffset = -(time * speed * (0.75 + 0.25 * near)) + s * 37;
       ctx.stroke();
     }
     ctx.setLineDash([]);
   }
 
+  // ---- vapour --------------------------------------------------------------
+  function spawn(c, grow, M) {
+    if (parts.length >= MAXP) return;
+    var s = Math.sqrt(Math.random());                 // denser toward the sharp back edge
+    var r = (Math.random() * 2 - 1);
+    var broke = M >= 1;
+    parts.push({
+      x: c.u + s * c.len * grow - 0.01,
+      y: BODY_MID_V * (jet.h / jet.w) + r * s * c.rad * grow,
+      vx: broke ? 0.10 + Math.random() * 0.25 : 0.01 + Math.random() * 0.03,
+      vy: r * (broke ? 0.05 : 0.008),
+      age: 0,
+      life: broke ? 0.7 + Math.random() * 0.9 : 0.45 + Math.random() * 0.55,
+      size: (0.032 + 0.050 * Math.random()) * (0.55 + 0.75 * s) * (c.rad / 0.185 * 0.6 + 0.4),
+      a: 0.085 + 0.085 * Math.random(),
+      seed: Math.random() * 6.28
+    });
+  }
+
+  function stepVapour(M, t, dt, time, fade) {
+    // How hard the vapour is forming: builds toward Mach 1, then shuts off as the jet punches through.
+    var after = t - T_SONIC;
+    var shut = after > 0 ? Math.exp(-after / 0.55) : 1;
+    for (var i = 0; i < CLOUDS.length; i++) {
+      var c = CLOUDS[i];
+      var grow = smooth(c.on, 0.998, M);
+      if (grow <= 0) continue;
+      var rate = 380 * c.rate * grow * grow * shut;      // puffs per second
+      var nSpawn = rate * dt, whole = Math.floor(nSpawn);
+      if (Math.random() < nSpawn - whole) whole++;
+      for (var k = 0; k < whole; k++) spawn(c, 0.35 + 0.65 * grow, M);
+    }
+    // Once through, whatever vapour is left tears away aft and spreads.
+    var tear = after > 0 ? Math.min(1, after / 0.25) : 0;
+    for (var j = parts.length - 1; j >= 0; j--) {
+      var p = parts[j];
+      p.age += dt;
+      if (p.age >= p.life) { parts.splice(j, 1); continue; }
+      p.vx += tear * 0.9 * dt;
+      p.vy += tear * (p.vy >= 0 ? 0.10 : -0.10) * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      var k2 = p.age / p.life;
+      var alpha = p.a * Math.sin(Math.PI * Math.min(1, k2 * 1.15)) * fade;
+      var sz = p.size * (1 + 1.6 * k2 + tear * 1.2 * k2) * jet.w;
+      var jx = Math.sin(time * 11 + p.seed) * 0.0035 * jet.w;          // shimmer
+      var jy2 = Math.cos(time * 8 + p.seed * 1.7) * 0.0035 * jet.w;
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.drawImage(puff, jet.x + p.x * jet.w - sz / 2 + jx, jet.y + p.y * jet.w - sz / 2 + jy2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- shock lines ---------------------------------------------------------
   function drawWaves(M, time, fade) {
-    var sweep = smooth(0.9, 1.02, M);   // waves lean back as speed rises
+    var sweep = smooth(0.97, 1.02, M);
+    ctx.lineCap = 'round';
     for (var i = 0; i < WAVES.length; i++) {
       var w = WAVES[i];
-      var k = smooth(w.on, w.bow ? 1.02 : 1.0, M);
+      var k = smooth(w.on, 1.012, M);
       if (k <= 0) continue;
       var x0 = jet.x + w.u * jet.w, y0 = jet.y + w.v * jet.h;
       var L = jet.w * 0.30 * w.len * (0.25 + 0.75 * k);
-      var lean = (w.bow ? 0.20 : 0.10 + 0.22 * sweep) * (0.4 + 0.6 * sweep);
+      var lean = 0.06 + 0.22 * sweep;
       var x1 = x0 + L * lean, y1 = y0 + w.dir * L;
-      var shimmer = reduce ? 1 : 0.85 + 0.15 * Math.sin(time * 6 + i * 1.7);
-      var a = k * fade * shimmer;
-      // pressure building at the surface
-      var r = jet.h * (0.10 + 0.16 * k);
-      var g = ctx.createRadialGradient(x0, y0, 0, x0, y0, r);
-      g.addColorStop(0, 'rgba(236,238,241,' + 0.30 * a + ')');
-      g.addColorStop(1, 'rgba(236,238,241,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x0, y0, r, 0, Math.PI * 2); ctx.fill();
-      // the wave itself: a soft band with a sharp core, fading away from the body
+      var a = k * fade * (0.82 + 0.18 * Math.sin(time * 7 + i * 1.7));
       var lg = ctx.createLinearGradient(x0, y0, x1, y1);
-      lg.addColorStop(0, 'rgba(236,238,241,' + 0.75 * a + ')');
-      lg.addColorStop(0.6, 'rgba(236,238,241,' + 0.28 * a + ')');
+      lg.addColorStop(0, 'rgba(236,238,241,' + 0.70 * a + ')');
+      lg.addColorStop(0.6, 'rgba(236,238,241,' + 0.25 * a + ')');
       lg.addColorStop(1, 'rgba(236,238,241,0)');
       ctx.strokeStyle = lg;
       var bend = L * 0.10 * sweep;
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 7; ctx.globalAlpha = 0.16;
-      curve(x0, y0, x1, y1, bend);
-      ctx.lineWidth = 1.4; ctx.globalAlpha = 1;
-      curve(x0, y0, x1, y1, bend);
+      ctx.lineWidth = 6; ctx.globalAlpha = 0.14; curve(x0, y0, x1, y1, bend);
+      ctx.lineWidth = 1.3; ctx.globalAlpha = 1; curve(x0, y0, x1, y1, bend);
     }
   }
   function curve(x0, y0, x1, y1, bend) {
@@ -158,40 +222,45 @@
     ctx.stroke();
   }
 
-  function draw(M, time, fade) {
+  // ---- frame ---------------------------------------------------------------
+  var start = null, last = null, lastT = 0;
+  function tick(now) {
+    if (start === null) { start = now; last = now; }
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var time = (now - start) / 1000;
+    var t = time % LOOP;
+    if (t < lastT) parts.length = 0;      // new loop
+    lastT = t;
+    var fade = Math.min(1, t / 0.6) * (1 - smooth(LOOP - 0.9, LOOP, t));
+    var M = machAt(t);
+    var buffet = Math.exp(-Math.pow((M - 0.992) / 0.02, 2));   // roughest right at the barrier
+    var shake = calm ? 0 : buffet * 1.6;
+    var baseY = jet.y;
+    jet.y = baseY + Math.sin(now / 26) * shake + Math.sin(now / 61) * shake * 0.5;
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    drawFlow(M, time, fade);
+    drawFlow(M, time, fade, buffet);
     ctx.globalAlpha = 1;
     ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
+    stepVapour(M, t, dt, time, fade);
     drawWaves(M, time, fade);
+    jet.y = baseY;
+
     if (machEl) {
       var txt = M.toFixed(2);
       if (machEl.textContent !== txt) machEl.textContent = txt;
-      var reg = M < 0.8 ? 'Subsonic' : M < 1 ? 'Transonic' : 'Supersonic';
+      var reg = M < 1 ? 'Transonic' : 'Supersonic';
       if (regimeEl.textContent !== reg) regimeEl.textContent = reg;
       if (hud) hud.classList.toggle('sonic', M >= 1);
     }
-  }
-
-  var start = null;
-  function tick(now) {
-    if (start === null) start = now;
-    var t = ((now - start) / 1000) % LOOP;
-    var fade = Math.min(1, t / 0.8) * (1 - smooth(LOOP - 1.0, LOOP, t));
-    // a slight buffet as it goes through Mach 1
-    var M = machAt(t);
-    var shake = Math.exp(-Math.pow((M - 0.985) / 0.012, 2)) * 1.2;
-    var jy = jet.y;
-    jet.y = jy + Math.sin(now / 28) * shake;
-    draw(M, (now - start) / 1000, 0.25 + 0.75 * fade);
-    jet.y = jy;
     requestAnimationFrame(tick);
   }
 
   img.onload = function () {
-    measure(); ready = true; resize();
-    if (reduce) draw(1.02, 0, 1); else requestAnimationFrame(tick);
+    makePuff(); measure(); resize();
+    requestAnimationFrame(tick);
   };
+  img.src = 'talaria-jet-profile.webp';
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
 })();
