@@ -207,6 +207,51 @@
     ctx.globalAlpha = 1;
   }
 
+  // ---- exhaust -------------------------------------------------------------
+  function mix(a, b, k) { return Math.round(a + (b - a) * k); }
+  function plume(L, r, rgb, alpha) {
+    var g = ctx.createLinearGradient(0, 0, L, 0);
+    g.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+    g.addColorStop(0.45, 'rgba(' + rgb + ',' + alpha * 0.55 + ')');
+    g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    ctx.fillStyle = g;
+    ctx.shadowColor = 'rgba(' + rgb + ',' + alpha * 0.8 + ')';
+    ctx.shadowBlur = r * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.bezierCurveTo(L * 0.30, -r * 1.05, L * 0.70, -r * 0.30, L, 0);
+    ctx.bezierCurveTo(L * 0.70, r * 0.30, L * 0.30, r * 1.05, 0, r);
+    ctx.closePath();
+    ctx.fill();
+  }
+  function drawFlame(t, time, fade) {
+    // hot: 0 below Mach 1, 1 once through it. The flame lengthens and whitens.
+    var hot = smooth(T_SONIC - 0.15, T_SONIC + 0.7, t);
+    var fl = 0.90 + 0.06 * Math.sin(time * 31) + 0.04 * Math.sin(time * 47 + 1.3);
+    var x0 = jet.x + 0.992 * jet.w, y0 = jet.y + 0.79 * jet.h;
+    var r = jet.h * (0.105 + 0.035 * hot);
+    var L = jet.w * (0.085 + 0.175 * hot) * fl;
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.globalCompositeOperation = 'lighter';
+    var a = fade;
+    plume(L, r, '255,' + mix(110, 150, hot) + ',' + mix(35, 70, hot), (0.38 + 0.20 * hot) * a);
+    plume(L * 0.72, r * 0.62, '255,' + mix(190, 225, hot) + ',' + mix(120, 190, hot), (0.45 + 0.25 * hot) * a);
+    plume(L * 0.46, r * 0.34, mix(255, 200, hot) + ',' + mix(235, 225, hot) + ',' + mix(200, 255, hot), (0.55 + 0.35 * hot) * a);
+    // shock diamonds in the hot plume
+    if (hot > 0.05) {
+      ctx.shadowBlur = r * 0.8;
+      for (var i = 0; i < 4; i++) {
+        var dx = L * (0.13 + 0.15 * i), dr = r * (0.42 - 0.07 * i) * fl;
+        var al = hot * (0.55 - 0.11 * i) * a;
+        ctx.shadowColor = 'rgba(220,235,255,' + al + ')';
+        ctx.fillStyle = 'rgba(235,242,255,' + al + ')';
+        ctx.beginPath(); ctx.ellipse(dx, 0, dr * 1.25, dr, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   // ---- shock lines ---------------------------------------------------------
   function drawWaves(M, time, fade) {
     var sweep = smooth(0.97, 1.02, M);
@@ -256,6 +301,7 @@
     ctx.clearRect(0, 0, W, H);
     drawFlow(M, time, fade, buffet);
     ctx.globalAlpha = 1;
+    drawFlame(t, time, fade);
     ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
     stepVapour(M, t, dt, time, fade);
     drawWaves(M, time, fade);
