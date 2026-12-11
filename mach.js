@@ -17,14 +17,14 @@
   var BODY_TOP_V = 0.575;  // top of the fuselage; the thin fin above it does not push the air aside
   var BODY_MID_V = 0.79;
 
-  // Where vapour builds. The first is the big one, just ahead of the wing.
+  // Where vapor builds. The first is the big one, just ahead of the wing.
   // len and rad are in jet lengths; on = Mach number where it starts to show.
   var CLOUDS = [
     { u: 0.385, len: 0.210, rad: 0.185, on: 0.900, rate: 1.00 },
     { u: 0.215, len: 0.085, rad: 0.075, on: 0.935, rate: 0.30 },
     { u: 0.740, len: 0.100, rad: 0.100, on: 0.950, rate: 0.35 }
   ];
-  // Thin shock lines that stay once the vapour has blown off. dir: 1 down, -1 up.
+  // Thin shock lines that stay once the vapor has blown off. dir: 1 down, -1 up.
   var WAVES = [
     { u: 0.070, v: 0.780, dir: -1, on: 0.985, len: 1.00 },
     { u: 0.070, v: 0.780, dir: 1, on: 0.985, len: 0.80 },
@@ -39,7 +39,7 @@
   var jet = { x: 0, y: 0, w: 0, h: 0 };
   var topH = [], botH = [], NS = 160;
   var puff = null;          // soft white sprite
-  var parts = [];           // vapour particles, positions in jet lengths relative to the image box
+  var parts = [];           // vapor particles, positions in jet lengths relative to the image box
   var MAXP = 700;
 
   function makePuff() {
@@ -150,7 +150,7 @@
         if (stops && ((px + 20) % 21 === 0)) stops.push(px, cfdAt(px, y));
       }
       var baseA = (0.07 + 0.19 * near) * fade;
-      if (stops) {                      // colour each streak along its length from the CFD pressure
+      if (stops) {                      // color each streak along its length from the CFD pressure
         var lg = ctx.createLinearGradient(-20, 0, W + 20, 0);
         for (var q = 0; q < stops.length; q += 2) lg.addColorStop(Math.min(1, (stops[q] + 20) / (W + 40)), cfdColor(stops[q + 1], baseA));
         ctx.strokeStyle = lg; ctx.lineWidth = 1.25;
@@ -164,7 +164,7 @@
     ctx.setLineDash([]);
   }
 
-  // ---- vapour --------------------------------------------------------------
+  // ---- vapor --------------------------------------------------------------
   function spawn(c, grow, M) {
     if (parts.length >= MAXP) return;
     var s = Math.sqrt(Math.random());                 // denser toward the sharp back edge
@@ -183,8 +183,8 @@
     });
   }
 
-  function stepVapour(M, t, dt, time, fade, cfd) {
-    // How hard the vapour is forming: builds toward Mach 1, then shuts off as the jet punches through.
+  function stepVapor(M, t, dt, time, fade, cfd) {
+    // How hard the vapor is forming: builds toward Mach 1, then shuts off as the jet punches through.
     var after = t - T_SONIC;
     var shut = after > 0 ? Math.exp(-after / 0.55) : 1;
     for (var i = 0; i < CLOUDS.length; i++) {
@@ -196,7 +196,7 @@
       if (Math.random() < nSpawn - whole) whole++;
       for (var k = 0; k < whole; k++) spawn(c, 0.35 + 0.65 * grow, M);
     }
-    // Once through, whatever vapour is left tears away aft and spreads.
+    // Once through, whatever vapor is left tears away aft and spreads.
     var tear = after > 0 ? Math.min(1, after / 0.25) : 0;
     for (var j = parts.length - 1; j >= 0; j--) {
       var p = parts[j];
@@ -290,16 +290,16 @@
     ctx.stroke();
   }
 
-  // ---- CFD colouring ------------------------------------------------------
-  // Data from an Euler CFD sweep of the airframe skin, used to colour the animation:
-  //   cfd/f*.png   pressure of the air on the centre plane (grey level; mid grey = free stream; transparent = inside the body)
+  // ---- CFD coloring ------------------------------------------------------
+  // Data from an Euler CFD sweep of the airframe skin, used to color the animation:
+  //   cfd/f*.png   pressure of the air on the center plane (gray level; mid gray = free stream; transparent = inside the body)
   //   cfd/s*.webp  pressure on the skin seen from the side, drawn in the profile picture's own frame
   var CFD = {
     ready: false, loading: false, i: 0, k: 0, amt: 0,
     machs: [0.85, 0.90, 0.95, 0.98, 1.00, 1.02], tags: ['085', '090', '095', '098', '100', '102'],
     field: [], mask: null, hot: [], fw: 305, fh: 125,
-    fx0: -0.45, fx1: 2.60, fy0: -0.50, fy1: 0.75,      // air-map window, metres (x aft, y up)
-    ix0: -0.080, ix1: 2.025, iy1: 0.352                // profile picture frame, metres
+    fx0: -0.45, fx1: 2.60, fy0: -0.50, fy1: 0.75,      // air-map window, meters (x aft, y up)
+    ix0: -0.080, ix1: 2.025, iy1: 0.352                // profile picture frame, meters
   };
   var tintCv = document.createElement('canvas'), tintCx = tintCv.getContext('2d');
   function loadCfd() {
@@ -396,7 +396,7 @@
     ctx.globalAlpha = 1;
     drawFlame(t, time, fade);
     if (cfd && CFD.amt > 0.001) drawSkin(); else ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
-    stepVapour(M, t, dt, time, fade, cfd);
+    stepVapor(M, t, dt, time, fade, cfd);
     drawWaves(M, time, fade);
     jet.y = baseY;
 
