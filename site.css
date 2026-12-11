@@ -204,8 +204,6 @@ html{scroll-behavior:smooth}
 .hud{right:auto;left:clamp(16px,4vw,40px);text-align:left;z-index:2}
 .hud .mach b{margin-left:8px}
 
-/* CFD view toggle */
-.hero-side{display:grid;gap:10px;justify-items:end;pointer-events:none}
-.hero-side .illus{max-width:34ch;text-align:right;line-height:1.5}
-.controls button[aria-busy="true"]{opacity:.6}
-@media (max-width:760px){.hero-side{justify-items:start}.hero-side .illus{text-align:left}}
+/* hero note */
+.illus{max-width:34ch;text-align:right;line-height:1.5}
+@media (max-width:760px){.illus{text-align:left}}
