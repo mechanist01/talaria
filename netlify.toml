@@ -6,3 +6,8 @@
   for = "/talaria-jet-profile.webp"
   [headers.values]
     Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/cfd/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

@@ -229,6 +229,10 @@
     var hot = smooth(T_SONIC - 0.15, T_SONIC + 0.7, t);
     var fl = 0.90 + 0.06 * Math.sin(time * 31) + 0.04 * Math.sin(time * 47 + 1.3);
     var x0 = jet.x + 0.992 * jet.w, y0 = jet.y + 0.79 * jet.h;
+    if (CFD.on && CFD.ready) {             // the CFD body ends a little ahead of the profile image's tail
+      var sc = jet.w / (CFD.ix1 - CFD.ix0);
+      x0 = jet.x + (CFD.tail - CFD.ix0) * sc; y0 = jet.y + (CFD.iy1 - CFD.axis) * sc;
+    }
     var r = jet.h * (0.105 + 0.035 * hot);
     var L = jet.w * (0.085 + 0.175 * hot) * fl;
     ctx.save();
@@ -281,6 +285,54 @@
     ctx.stroke();
   }
 
+  // ---- CFD view -----------------------------------------------------------
+  // Pre-rendered frames from an Euler CFD sweep of the airframe skin: pressure on the skin and in the
+  // air on the centre plane. Each frame covers the same window around the aircraft.
+  var CFD = {
+    on: false, ready: false, loading: false, imgs: [],
+    machs: [0.85, 0.90, 0.95, 0.98, 1.00, 1.02],
+    files: ['m085', 'm090', 'm095', 'm098', 'm100', 'm102'],
+    // window in metres (x aft from the datum, y up) and where the profile image sits in the same frame
+    wx0: -0.45, wx1: 2.60, wy0: -0.50, wy1: 0.75, ix0: -0.080, ix1: 2.025, iy1: 0.352, tail: 1.924, axis: 0.0
+  };
+  var cfdBtn = document.getElementById('b-cfd'), illus = document.getElementById('illus');
+  var ILLUS = illus ? illus.textContent : '';
+  function loadCfd(done) {
+    if (CFD.ready) return done();
+    if (CFD.loading) return;
+    CFD.loading = true; if (cfdBtn) cfdBtn.setAttribute('aria-busy', 'true');
+    var left = CFD.files.length, failed = false;
+    CFD.files.forEach(function (f, i) {
+      var im = new Image();
+      im.onload = function () { if (--left === 0 && !failed) { CFD.ready = true; CFD.loading = false; if (cfdBtn) cfdBtn.removeAttribute('aria-busy'); done(); } };
+      im.onerror = function () { failed = true; CFD.loading = false; if (cfdBtn) cfdBtn.removeAttribute('aria-busy'); };
+      im.src = 'cfd/' + f + '.webp';
+      CFD.imgs[i] = im;
+    });
+  }
+  function setCfd(on) {
+    CFD.on = on;
+    if (cfdBtn) cfdBtn.setAttribute('aria-pressed', on);
+    if (illus) illus.textContent = on ? 'Euler CFD on the airframe skin. Colour is pressure: blue low, red high' : ILLUS;
+    stage.classList.toggle('cfd', on);
+  }
+  if (cfdBtn) cfdBtn.onclick = function () {
+    if (CFD.on) return setCfd(false);
+    loadCfd(function () { setCfd(true); });
+  };
+  function drawCfd(M, fade) {
+    var s = jet.w / (CFD.ix1 - CFD.ix0);                 // pixels per metre, from the profile image
+    var x = jet.x + (CFD.wx0 - CFD.ix0) * s, y = jet.y + (CFD.iy1 - CFD.wy1) * s;
+    var w = (CFD.wx1 - CFD.wx0) * s, h = (CFD.wy1 - CFD.wy0) * s;
+    var ms = CFD.machs, i = 0;
+    while (i < ms.length - 2 && M > ms[i + 1]) i++;
+    var k = Math.min(1, Math.max(0, (M - ms[i]) / (ms[i + 1] - ms[i])));
+    ctx.globalAlpha = fade;
+    ctx.drawImage(CFD.imgs[i], x, y, w, h);
+    if (k > 0.001) { ctx.globalAlpha = fade * k; ctx.drawImage(CFD.imgs[i + 1], x, y, w, h); }
+    ctx.globalAlpha = 1;
+  }
+
   // ---- frame ---------------------------------------------------------------
   var start = null, last = null, lastT = 0;
   function tick(now) {
@@ -299,12 +351,18 @@
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    drawFlow(M, time, fade, buffet);
-    ctx.globalAlpha = 1;
-    drawFlame(t, time, fade);
-    ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
-    stepVapour(M, t, dt, time, fade);
-    drawWaves(M, time, fade);
+    if (CFD.on && CFD.ready) {
+      jet.y = baseY;                       // the CFD view holds still
+      drawCfd(M, fade);
+      drawFlame(t, time, fade);
+    } else {
+      drawFlow(M, time, fade, buffet);
+      ctx.globalAlpha = 1;
+      drawFlame(t, time, fade);
+      ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
+      stepVapour(M, t, dt, time, fade);
+      drawWaves(M, time, fade);
+    }
     jet.y = baseY;
 
     if (machEl) {
