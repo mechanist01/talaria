@@ -122,7 +122,7 @@
   }
 
   // ---- airflow -------------------------------------------------------------
-  function drawFlow(M, time, fade, buffet) {
+  function drawFlow(M, time, fade, buffet, cfd) {
     var axisY = jet.y + AXIS_V * jet.h;
     var n = W > 900 ? 24 : 16;
     var span = Math.min(H * 0.46, jet.w * 0.34);
@@ -136,6 +136,7 @@
       var d0 = rank / (n / 2) * span;
       var arr = side < 0 ? topH : botH;
       var near = 1 - rank / (n / 2);
+      var stops = cfd ? [] : null;
       ctx.beginPath();
       for (var px = -20; px <= W + 20; px += 7) {
         var u = (px - jet.x) / jet.w;
@@ -146,8 +147,16 @@
         var wob = Math.sin(px * 0.045 - time * 9 + s * 1.9) * 0.6 + Math.sin(px * 0.021 + time * 5.3 + s * 0.7) * 0.4;
         var y = axisY + side * d + wob * flut * along * (0.4 + 0.6 * near);
         if (px === -20) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+        if (stops && ((px + 20) % 21 === 0)) stops.push(px, cfdAt(px, y));
       }
-      ctx.strokeStyle = 'rgba(200,208,220,' + (0.07 + 0.19 * near) * fade + ')';
+      var baseA = (0.07 + 0.19 * near) * fade;
+      if (stops) {                      // colour each streak along its length from the CFD pressure
+        var lg = ctx.createLinearGradient(-20, 0, W + 20, 0);
+        for (var q = 0; q < stops.length; q += 2) lg.addColorStop(Math.min(1, (stops[q] + 20) / (W + 40)), cfdColor(stops[q + 1], baseA));
+        ctx.strokeStyle = lg; ctx.lineWidth = 1.25;
+      } else {
+        ctx.strokeStyle = 'rgba(200,208,220,' + baseA + ')'; ctx.lineWidth = 1;
+      }
       ctx.setLineDash([26 + 30 * near, 30 + 36 * (1 - near)]);
       ctx.lineDashOffset = -(time * speed * (0.75 + 0.25 * near)) + s * 37;
       ctx.stroke();
@@ -174,7 +183,7 @@
     });
   }
 
-  function stepVapour(M, t, dt, time, fade) {
+  function stepVapour(M, t, dt, time, fade, cfd) {
     // How hard the vapour is forming: builds toward Mach 1, then shuts off as the jet punches through.
     var after = t - T_SONIC;
     var shut = after > 0 ? Math.exp(-after / 0.55) : 1;
@@ -202,7 +211,9 @@
       var jx = Math.sin(time * 11 + p.seed) * 0.0035 * jet.w;          // shimmer
       var jy2 = Math.cos(time * 8 + p.seed * 1.7) * 0.0035 * jet.w;
       ctx.globalAlpha = Math.max(0, alpha);
-      ctx.drawImage(puff, jet.x + p.x * jet.w - sz / 2 + jx, jet.y + p.y * jet.w - sz / 2 + jy2, sz, sz);
+      var cx = jet.x + p.x * jet.w + jx, cy = jet.y + p.y * jet.w + jy2, sprite = puff;
+      if (cfd) { var kv = cfdAt(cx, cy); sprite = kv < -0.10 ? puffLow : kv > 0.10 ? puffHigh : puff; }
+      ctx.drawImage(sprite, cx - sz / 2, cy - sz / 2, sz, sz);
     }
     ctx.globalAlpha = 1;
   }
@@ -229,10 +240,6 @@
     var hot = smooth(T_SONIC - 0.15, T_SONIC + 0.7, t);
     var fl = 0.90 + 0.06 * Math.sin(time * 31) + 0.04 * Math.sin(time * 47 + 1.3);
     var x0 = jet.x + 0.992 * jet.w, y0 = jet.y + 0.79 * jet.h;
-    if (CFD.on && CFD.ready) {             // the CFD body ends a little ahead of the profile image's tail
-      var sc = jet.w / (CFD.ix1 - CFD.ix0);
-      x0 = jet.x + (CFD.tail - CFD.ix0) * sc; y0 = jet.y + (CFD.iy1 - CFD.axis) * sc;
-    }
     var r = jet.h * (0.105 + 0.035 * hot);
     var L = jet.w * (0.085 + 0.175 * hot) * fl;
     ctx.save();
@@ -285,52 +292,95 @@
     ctx.stroke();
   }
 
-  // ---- CFD view -----------------------------------------------------------
-  // Pre-rendered frames from an Euler CFD sweep of the airframe skin: pressure on the skin and in the
-  // air on the centre plane. Each frame covers the same window around the aircraft.
+  // ---- CFD colouring ------------------------------------------------------
+  // Data from an Euler CFD sweep of the airframe skin, used to colour the animation:
+  //   cfd/f*.png   pressure of the air on the centre plane (grey level; mid grey = free stream; transparent = inside the body)
+  //   cfd/s*.webp  pressure on the skin seen from the side, drawn in the profile picture's own frame
   var CFD = {
-    on: false, ready: false, loading: false, imgs: [],
-    machs: [0.85, 0.90, 0.95, 0.98, 1.00, 1.02],
-    files: ['m085', 'm090', 'm095', 'm098', 'm100', 'm102'],
-    // window in metres (x aft from the datum, y up) and where the profile image sits in the same frame
-    wx0: -0.45, wx1: 2.60, wy0: -0.50, wy1: 0.75, ix0: -0.080, ix1: 2.025, iy1: 0.352, tail: 1.924, axis: 0.0
+    on: false, ready: false, loading: false, i: 0, k: 0,
+    machs: [0.85, 0.90, 0.95, 0.98, 1.00, 1.02], tags: ['085', '090', '095', '098', '100', '102'],
+    field: [], mask: null, skin: [], fw: 305, fh: 125,
+    fx0: -0.45, fx1: 2.60, fy0: -0.50, fy1: 0.75,      // air-map window, metres (x aft, y up)
+    ix0: -0.080, ix1: 2.025, iy1: 0.352                // profile picture frame, metres
   };
   var cfdBtn = document.getElementById('b-cfd'), illus = document.getElementById('illus');
   var ILLUS = illus ? illus.textContent : '';
+  var tintCv = document.createElement('canvas'), tintCx = tintCv.getContext('2d');
+  var puffLow = null, puffHigh = null;
+  function tinted(rgb) {
+    var c = document.createElement('canvas'); c.width = c.height = 96;
+    var x = c.getContext('2d'); x.drawImage(puff, 0, 0);
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = rgb; x.fillRect(0, 0, 96, 96);
+    return c;
+  }
   function loadCfd(done) {
     if (CFD.ready) return done();
     if (CFD.loading) return;
     CFD.loading = true; if (cfdBtn) cfdBtn.setAttribute('aria-busy', 'true');
-    var left = CFD.files.length, failed = false;
-    CFD.files.forEach(function (f, i) {
-      var im = new Image();
-      im.onload = function () { if (--left === 0 && !failed) { CFD.ready = true; CFD.loading = false; if (cfdBtn) cfdBtn.removeAttribute('aria-busy'); done(); } };
-      im.onerror = function () { failed = true; CFD.loading = false; if (cfdBtn) cfdBtn.removeAttribute('aria-busy'); };
-      im.src = 'cfd/' + f + '.webp';
-      CFD.imgs[i] = im;
+    var left = CFD.tags.length * 2, failed = false, fimgs = [];
+    function one() {
+      if (--left > 0 || failed) return;
+      var c = document.createElement('canvas'); c.width = CFD.fw; c.height = CFD.fh;
+      var x = c.getContext('2d', { willReadFrequently: true });
+      for (var i = 0; i < fimgs.length; i++) {
+        x.clearRect(0, 0, CFD.fw, CFD.fh); x.drawImage(fimgs[i], 0, 0, CFD.fw, CFD.fh);
+        var d = x.getImageData(0, 0, CFD.fw, CFD.fh).data, f = new Float32Array(CFD.fw * CFD.fh);
+        if (!CFD.mask) CFD.mask = new Uint8Array(CFD.fw * CFD.fh);
+        for (var p = 0; p < f.length; p++) {
+          var air = d[p * 4 + 3] > 127;
+          f[p] = air ? (d[p * 4] / 255 - 0.5) * 2 : 0;      // -1 suction .. +1 compression
+          if (i === 0) CFD.mask[p] = air ? 1 : 0;
+        }
+        CFD.field[i] = f;
+      }
+      puffLow = tinted('rgb(120,190,255)'); puffHigh = tinted('rgb(255,150,110)');
+      CFD.ready = true; CFD.loading = false; if (cfdBtn) cfdBtn.removeAttribute('aria-busy'); done();
+    }
+    function bad() { failed = true; CFD.loading = false; if (cfdBtn) cfdBtn.removeAttribute('aria-busy'); }
+    CFD.tags.forEach(function (t, i) {
+      var f = new Image(); f.onload = one; f.onerror = bad; f.src = 'cfd/f' + t + '.png'; fimgs[i] = f;
+      var s = new Image(); s.onload = one; s.onerror = bad; s.src = 'cfd/s' + t + '.webp'; CFD.skin[i] = s;
     });
   }
   function setCfd(on) {
     CFD.on = on;
     if (cfdBtn) cfdBtn.setAttribute('aria-pressed', on);
-    if (illus) illus.textContent = on ? 'Euler CFD on the airframe skin. Colour is pressure: blue low, red high' : ILLUS;
-    stage.classList.toggle('cfd', on);
+    if (illus) illus.textContent = on ? 'Wind and skin coloured by Euler CFD pressure: blue low, red high. Cloud is illustrative' : ILLUS;
   }
   if (cfdBtn) cfdBtn.onclick = function () {
     if (CFD.on) return setCfd(false);
     loadCfd(function () { setCfd(true); });
   };
-  function drawCfd(M, fade) {
-    var s = jet.w / (CFD.ix1 - CFD.ix0);                 // pixels per metre, from the profile image
-    var x = jet.x + (CFD.wx0 - CFD.ix0) * s, y = jet.y + (CFD.iy1 - CFD.wy1) * s;
-    var w = (CFD.wx1 - CFD.wx0) * s, h = (CFD.wy1 - CFD.wy0) * s;
+  function cfdSeg(M) {
     var ms = CFD.machs, i = 0;
     while (i < ms.length - 2 && M > ms[i + 1]) i++;
-    var k = Math.min(1, Math.max(0, (M - ms[i]) / (ms[i + 1] - ms[i])));
-    ctx.globalAlpha = fade;
-    ctx.drawImage(CFD.imgs[i], x, y, w, h);
-    if (k > 0.001) { ctx.globalAlpha = fade * k; ctx.drawImage(CFD.imgs[i + 1], x, y, w, h); }
-    ctx.globalAlpha = 1;
+    CFD.i = i; CFD.k = Math.min(1, Math.max(0, (M - ms[i]) / (ms[i + 1] - ms[i])));
+  }
+  // Pressure of the air at a screen point: -1 (strong suction) .. +1 (strong compression), 0 off the map or inside the body.
+  function cfdAt(px, py) {
+    var s = jet.w / (CFD.ix1 - CFD.ix0);
+    var xm = CFD.ix0 + (px - jet.x) / s, ym = CFD.iy1 - (py - jet.y) / s;
+    var u = Math.floor((xm - CFD.fx0) / (CFD.fx1 - CFD.fx0) * CFD.fw), v = Math.floor((CFD.fy1 - ym) / (CFD.fy1 - CFD.fy0) * CFD.fh);
+    if (u < 0 || v < 0 || u >= CFD.fw || v >= CFD.fh) return 0;
+    var p = v * CFD.fw + u;
+    return CFD.field[CFD.i][p] * (1 - CFD.k) + CFD.field[CFD.i + 1][p] * CFD.k;
+  }
+  function cfdColor(kv, alpha) {
+    var a = Math.pow(Math.min(1, Math.abs(kv)), 0.7);
+    var c = kv < 0 ? [60, 150, 255] : [255, 92, 56];
+    var r = Math.round(200 + (c[0] - 200) * a), g = Math.round(208 + (c[1] - 208) * a), b = Math.round(220 + (c[2] - 220) * a);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + Math.min(0.95, alpha * (1 + 2.6 * a)) + ')';
+  }
+  // The profile picture with the CFD skin pressure laid over it.
+  function drawSkin() {
+    if (tintCv.width !== img.naturalWidth) { tintCv.width = img.naturalWidth; tintCv.height = img.naturalHeight; }
+    var w = tintCv.width, h = tintCv.height;
+    tintCx.globalCompositeOperation = 'source-over'; tintCx.globalAlpha = 1;
+    tintCx.clearRect(0, 0, w, h); tintCx.drawImage(img, 0, 0, w, h);
+    tintCx.globalCompositeOperation = 'source-atop';
+    tintCx.globalAlpha = 0.88; tintCx.drawImage(CFD.skin[CFD.i], 0, 0, w, h);
+    if (CFD.k > 0.001) { tintCx.globalAlpha = 0.88 * CFD.k; tintCx.drawImage(CFD.skin[CFD.i + 1], 0, 0, w, h); }
+    ctx.drawImage(tintCv, jet.x, jet.y, jet.w, jet.h);
   }
 
   // ---- frame ---------------------------------------------------------------
@@ -351,18 +401,14 @@
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    if (CFD.on && CFD.ready) {
-      jet.y = baseY;                       // the CFD view holds still
-      drawCfd(M, fade);
-      drawFlame(t, time, fade);
-    } else {
-      drawFlow(M, time, fade, buffet);
-      ctx.globalAlpha = 1;
-      drawFlame(t, time, fade);
-      ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
-      stepVapour(M, t, dt, time, fade);
-      drawWaves(M, time, fade);
-    }
+    var cfd = CFD.on && CFD.ready;
+    if (cfd) cfdSeg(M);
+    drawFlow(M, time, fade, buffet, cfd);
+    ctx.globalAlpha = 1;
+    drawFlame(t, time, fade);
+    if (cfd) drawSkin(); else ctx.drawImage(img, jet.x, jet.y, jet.w, jet.h);
+    stepVapour(M, t, dt, time, fade, cfd);
+    drawWaves(M, time, fade);
     jet.y = baseY;
 
     if (machEl) {
